@@ -1,19 +1,37 @@
 # String-fog-Revive (`io.github.alex5402.stringfog`)
 
 [![CI](https://github.com/ALEX5402/String-fog-Revive/actions/workflows/ci.yml/badge.svg)](https://github.com/ALEX5402/String-fog-Revive/actions/workflows/ci.yml)
+[![Release & Publish](https://github.com/ALEX5402/String-fog-Revive/actions/workflows/release.yml/badge.svg)](https://github.com/ALEX5402/String-fog-Revive/actions/workflows/release.yml)
 [![JitPack](https://jitpack.io/v/ALEX5402/String-fog-Revive.svg)](https://jitpack.io/#ALEX5402/String-fog-Revive)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE.txt)
 
-A self-contained, offline-capable Android Gradle Plugin (**Plugin ID:** `io.github.alex5402.stringfog`, **Maven:** `com.github.ALEX5402:String-fog-Revive`, local composite alias `local.stringfog`) and demo Android app (`com.example.comicontrol`) built for **AGP 9.5+**, **Gradle 9.8+**, and **R8 / ProGuard**. It encrypts Java/Kotlin string constants at build time using **20-round ChaCha20**, with two selectable bytecode strategies (`PACKED` and `BYTECODE`) and zero external runtime library dependencies.
+A self-contained, offline-capable Android Gradle Plugin (**Plugin ID:** `io.github.alex5402.stringfog`, **JitPack:** `com.github.ALEX5402:String-fog-Revive`, **GitHub Packages:** `com.github.alex5402:string-fog-revive`, local composite alias `local.stringfog`) and demo Android app (`com.example.comicontrol`) built for **AGP 9.5+**, **Gradle 9.8+**, and **R8 / ProGuard**. It encrypts Java/Kotlin string constants at build time using **20-round ChaCha20**, with two selectable bytecode strategies (`PACKED` and `BYTECODE`) and zero external runtime library dependencies.
 
 ---
 
-## Installation
+## Requirements
 
-### Option 1: JitPack (Public, No GitHub Token Required)
+- **Android Gradle Plugin**: `9.5+` (uses AGP `AndroidComponentsExtension` & `ScopedArtifacts`)
+- **Gradle**: `9.8+` / **JVM Toolchain**: `17+`
+- **Supported Android modules**: `com.android.application`, `com.android.library`, `com.android.dynamic-feature`
+- **Runtime dependencies**: None — the decryptor class is injected directly into your module bytecode at build time.
 
-In `settings.gradle.kts`:
+---
 
+## How to Add It to Your Android Project
+
+Adding the plugin takes two steps: **(1)** add the plugin repository in `settings.gradle(.kts)` and **(2)** apply & configure `stringVault` in your module's `build.gradle(.kts)`.
+
+### Step 1: Add Plugin Repository (`settings.gradle.kts` / `settings.gradle`)
+
+Pick **one** of the four distribution options below:
+
+<details open>
+<summary><b>Option A: JitPack (Recommended — Public, No GitHub Token Required)</b></summary>
+
+Because JitPack serves GitHub artifacts under `com.github.ALEX5402:String-fog-Revive`, map the plugin ID `io.github.alex5402.stringfog` in `pluginManagement.resolutionStrategy`.
+
+**Kotlin DSL (`settings.gradle.kts`):**
 ```kotlin
 pluginManagement {
     repositories {
@@ -32,19 +50,42 @@ pluginManagement {
 }
 ```
 
-In `app/build.gradle.kts`:
-
-```kotlin
-plugins {
-    id("com.android.application")
-    id("io.github.alex5402.stringfog") version "v1.0.0" // or a tag / release version
+**Groovy DSL (`settings.gradle`):**
+```groovy
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        google()
+        mavenCentral()
+        maven { url 'https://jitpack.io' }
+    }
+    resolutionStrategy {
+        eachPlugin {
+            if (requested.id.id == 'io.github.alex5402.stringfog') {
+                useModule("com.github.ALEX5402:String-fog-Revive:${requested.version}")
+            }
+        }
+    }
 }
 ```
 
-### Option 2: GitHub Packages
+Use tag versions such as `"v1.0.0"` on JitPack (no separate `dependencies {}` entry needed).
 
-In `settings.gradle.kts` (uses `gpr.user` / `gpr.key` Gradle properties or `GITHUB_ACTOR` / `GITHUB_TOKEN`):
+</details>
 
+<details>
+<summary><b>Option B: GitHub Packages (Direct Plugin Marker, Requires GitHub Read Token)</b></summary>
+
+GitHub Packages hosts both `com.github.alex5402:string-fog-revive` and the Gradle plugin marker `io.github.alex5402.stringfog:io.github.alex5402.stringfog.gradle.plugin`, so no `resolutionStrategy` block is needed.
+
+**1. Provide credentials** (GitHub Packages requires authentication even for public repositories). Add a classic PAT with `read:packages` scope to **`~/.gradle/gradle.properties`** (never commit tokens to git):
+```properties
+gpr.user=YOUR_GITHUB_USERNAME
+gpr.key=ghp_YOUR_READ_PACKAGES_TOKEN
+```
+*(In CI, it automatically falls back to `GITHUB_ACTOR` and `GITHUB_TOKEN` environment variables.)*
+
+**2. Register the repository in `settings.gradle.kts`:**
 ```kotlin
 pluginManagement {
     repositories {
@@ -61,21 +102,138 @@ pluginManagement {
 }
 ```
 
-In `app/build.gradle.kts`:
+Use semantic version `"1.0.0"` (without leading `v`) when consuming from GitHub Packages.
+
+</details>
+
+<details>
+<summary><b>Option C: Offline GitHub Release Bundle (Zero Internet at Build Time)</b></summary>
+
+1. Download `String-fog-Revive-1.0.0-maven-repo.zip` from [GitHub Releases](https://github.com/ALEX5402/String-fog-Revive/releases/tag/v1.0.0).
+2. Extract it into your project at `libs/stringfog-repo/`.
+3. Point `settings.gradle.kts` to the local folder:
+   ```kotlin
+   pluginManagement {
+       repositories {
+           maven(url = uri(settingsDir.resolve("libs/stringfog-repo")))
+           gradlePluginPortal()
+           google()
+           mavenCentral()
+       }
+   }
+   ```
+4. Apply `id("io.github.alex5402.stringfog") version "1.0.0"`.
+
+</details>
+
+<details>
+<summary><b>Option D: Local Composite Build (`includeBuild` — Used in This Demo Repo)</b></summary>
+
+To vendor or modify the plugin source directly inside your repository with zero network access:
 
 ```kotlin
-plugins {
-    id("com.android.application")
-    id("io.github.alex5402.stringfog") version "1.0.0"
+// settings.gradle.kts
+pluginManagement {
+    includeBuild("stringfog-build")
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
 }
 ```
 
-### Option 3: Offline GitHub Release Bundle or Local Composite Build
+Then apply `id("io.github.alex5402.stringfog")` (or `id("local.stringfog")`) without a version in your module build script.
 
-- **Offline Release Bundle**: Download `String-fog-Revive-<version>-maven-repo.zip` from [GitHub Releases](https://github.com/ALEX5402/String-fog-Revive/releases), unzip it into `libs/stringfog-repo`, add `maven(uri("libs/stringfog-repo"))` in `pluginManagement.repositories`, and apply `id("io.github.alex5402.stringfog") version "<version>"`.
-- **Included Build (zero network, used by this repo's `:app`)**: Keep `includeBuild("stringfog-build")` in `settings.gradle.kts` and apply `id("local.stringfog")` (or `id("io.github.alex5402.stringfog")`) in `app/build.gradle.kts`.
+</details>
 
-### Releasing via GitHub Actions
+---
+
+### Step 2: Apply & Configure in Your Module (`app/build.gradle.kts`)
+
+#### Using `plugins {}` directly (Kotlin DSL)
+
+```kotlin
+plugins {
+    id("com.android.application") // or "com.android.library"
+    id("io.github.alex5402.stringfog") version "v1.0.0" // use "1.0.0" for GitHub Packages / Offline Bundle
+}
+
+kotlin {
+    // Recommended: keeps Kotlin string interpolation ("Bearer $token") on StringBuilder + LDC
+    // so interpolated literals are encrypted instead of becoming invokedynamic recipes.
+    compilerOptions.freeCompilerArgs.add("-Xstring-concat=inline")
+}
+
+stringVault {
+    enable.set(true)
+    packages.set(listOf("com.yourcompany.yourapp")) // Package(s) to encrypt; empty = all non-excluded classes
+    mode.set(PACKED)                              // PACKED (compact ChaCha20 blob) or BYTECODE (inline byte[])
+    includeDependencies.set(false)                // Set true on app modules to also encrypt matching AAR/JAR deps
+    minLength.set(1)                              // Minimum literal length to encrypt
+    randomizeNames.set(true)                      // Random SvXXXXXXXX.<method> per build
+}
+```
+
+<details>
+<summary><b>Alternative: Version Catalog (`gradle/libs.versions.toml`) + Groovy DSL (`app/build.gradle`)</b></summary>
+
+**`gradle/libs.versions.toml`:**
+```toml
+[versions]
+stringvault = "v1.0.0" # or "1.0.0" for GitHub Packages / Offline Bundle
+
+[plugins]
+stringvault = { id = "io.github.alex5402.stringfog", version.ref = "stringvault" }
+```
+
+And in **`app/build.gradle.kts`**:
+```kotlin
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.stringvault)
+}
+```
+
+**Groovy DSL (`app/build.gradle`):**
+```groovy
+plugins {
+    id 'com.android.application'
+    id 'io.github.alex5402.stringfog' version 'v1.0.0'
+}
+
+stringVault {
+    enable = true
+    packages = ['com.yourcompany.yourapp']
+    mode = PACKED // or BYTECODE
+    includeDependencies = false
+    minLength = 1
+    randomizeNames = true
+}
+```
+
+</details>
+
+> [!TIP]
+> **No `dependencies {}` entry & no ProGuard keep rules needed:** The plugin injects the ChaCha20 decryptor directly into your compiled bytecode (`invokestatic`) without reflection, so you do **not** add an `implementation(...)` library dependency or any manual `-keep` rules for R8/ProGuard.
+
+---
+
+### Step 3: Build & Verify Protection
+
+1. Run your debug or R8 release build (`./gradlew assembleRelease`). The task `:app:fogStringsRelease` runs automatically before R8/DEX packaging.
+2. Confirm no plaintext secrets remain in the compiled APK DEX:
+   - Open your release APK in Android Studio **Build -> Analyze APK -> `classes.dex`**, or inspect the extracted DEX for your sensitive strings.
+3. Exclude non-sensitive classes/functions cleanly by defining any annotation named `@FogIgnore` or `@StringFogIgnore`:
+   ```kotlin
+   @Target(AnnotationTarget.CLASS, AnnotationTarget.FUNCTION)
+   @Retention(AnnotationRetention.BINARY)
+   annotation class FogIgnore
+   ```
+
+---
+
+### Releasing New Versions (Maintainers)
 
 Push a tag matching `v*` (or trigger **Release & Publish** manually via `workflow_dispatch` with e.g. `1.0.0`):
 
@@ -84,7 +242,7 @@ git tag v1.0.0
 git push origin main --tags
 ```
 
-[release.yml](.github/workflows/release.yml) runs all plugin tests + `:app` Debug/Release R8 builds, publishes `com.github.ALEX5402:String-fog-Revive` and `io.github.alex5402.stringfog.gradle.plugin` to **GitHub Packages**, creates a **GitHub Release** with JARs and `-maven-repo.zip`, and warms **JitPack** via [jitpack.yml](jitpack.yml).
+[release.yml](.github/workflows/release.yml) runs all plugin tests + `:app` Debug/Release R8 builds, publishes `com.github.alex5402:string-fog-revive` and `io.github.alex5402.stringfog.gradle.plugin` to **GitHub Packages**, creates a **GitHub Release** attaching `com.github.ALEX5402:String-fog-Revive` JARs and `String-fog-Revive-<version>-maven-repo.zip`, and warms **JitPack** via [jitpack.yml](jitpack.yml).
 
 ---
 
