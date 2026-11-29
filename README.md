@@ -1,8 +1,90 @@
-# demo-stringfog (`local.stringfog`)
+# String-fog-Revive (`io.github.alex5402.stringfog`)
 
+[![CI](https://github.com/ALEX5402/String-fog-Revive/actions/workflows/ci.yml/badge.svg)](https://github.com/ALEX5402/String-fog-Revive/actions/workflows/ci.yml)
+[![JitPack](https://jitpack.io/v/ALEX5402/String-fog-Revive.svg)](https://jitpack.io/#ALEX5402/String-fog-Revive)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE.txt)
 
-A self-contained, offline Android Gradle Plugin (`local.stringfog`) and demo Android app (`com.example.comicontrol`) built for **AGP 9.5+**, **Gradle 9.8+**, and **R8 / ProGuard**. It encrypts Java/Kotlin string constants at build time using **20-round ChaCha20**, with two selectable bytecode strategies (`PACKED` and `BYTECODE`) and zero external runtime library dependencies.
+A self-contained, offline-capable Android Gradle Plugin (**Plugin ID:** `io.github.alex5402.stringfog`, **Maven:** `com.github.ALEX5402:String-fog-Revive`, local composite alias `local.stringfog`) and demo Android app (`com.example.comicontrol`) built for **AGP 9.5+**, **Gradle 9.8+**, and **R8 / ProGuard**. It encrypts Java/Kotlin string constants at build time using **20-round ChaCha20**, with two selectable bytecode strategies (`PACKED` and `BYTECODE`) and zero external runtime library dependencies.
+
+---
+
+## Installation
+
+### Option 1: JitPack (Public, No GitHub Token Required)
+
+In `settings.gradle.kts`:
+
+```kotlin
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        google()
+        mavenCentral()
+        maven("https://jitpack.io")
+    }
+    resolutionStrategy {
+        eachPlugin {
+            if (requested.id.id == "io.github.alex5402.stringfog") {
+                useModule("com.github.ALEX5402:String-fog-Revive:${requested.version}")
+            }
+        }
+    }
+}
+```
+
+In `app/build.gradle.kts`:
+
+```kotlin
+plugins {
+    id("com.android.application")
+    id("io.github.alex5402.stringfog") version "v1.0.0" // or a tag / release version
+}
+```
+
+### Option 2: GitHub Packages
+
+In `settings.gradle.kts` (uses `gpr.user` / `gpr.key` Gradle properties or `GITHUB_ACTOR` / `GITHUB_TOKEN`):
+
+```kotlin
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        google()
+        mavenCentral()
+        maven("https://maven.pkg.github.com/ALEX5402/String-fog-Revive") {
+            credentials {
+                username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR")
+                password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GITHUB_TOKEN")
+            }
+        }
+    }
+}
+```
+
+In `app/build.gradle.kts`:
+
+```kotlin
+plugins {
+    id("com.android.application")
+    id("io.github.alex5402.stringfog") version "1.0.0"
+}
+```
+
+### Option 3: Offline GitHub Release Bundle or Local Composite Build
+
+- **Offline Release Bundle**: Download `String-fog-Revive-<version>-maven-repo.zip` from [GitHub Releases](https://github.com/ALEX5402/String-fog-Revive/releases), unzip it into `libs/stringfog-repo`, add `maven(uri("libs/stringfog-repo"))` in `pluginManagement.repositories`, and apply `id("io.github.alex5402.stringfog") version "<version>"`.
+- **Included Build (zero network, used by this repo's `:app`)**: Keep `includeBuild("stringfog-build")` in `settings.gradle.kts` and apply `id("local.stringfog")` (or `id("io.github.alex5402.stringfog")`) in `app/build.gradle.kts`.
+
+### Releasing via GitHub Actions
+
+Push a tag matching `v*` (or trigger **Release & Publish** manually via `workflow_dispatch` with e.g. `1.0.0`):
+
+```bash
+git tag v1.0.0
+git push origin main --tags
+```
+
+[release.yml](.github/workflows/release.yml) runs all plugin tests + `:app` Debug/Release R8 builds, publishes `com.github.ALEX5402:String-fog-Revive` and `io.github.alex5402.stringfog.gradle.plugin` to **GitHub Packages**, creates a **GitHub Release** with JARs and `-maven-repo.zip`, and warms **JitPack** via [jitpack.yml](jitpack.yml).
 
 ---
 
@@ -234,32 +316,36 @@ flowchart TD
 
 ```text
 demo-stringfog/
-├── settings.gradle.kts                         # Includes stringfog-build in pluginManagement & :app
-├── build.gradle.kts                            # AGP 9.5.3 root build file
-├── gradle/libs.versions.toml                   # Version catalog (agp 9.5.3, AndroidX, JUnit)
+├── .github/workflows/
+│   ├── ci.yml                                    # Runs plugin tests, publishToMavenLocal, R8 APK build & DEX plaintext check
+│   └── release.yml                               # Tag/manual release: GitHub Packages, GitHub Release bundle & JitPack warm-up
+├── jitpack.yml                                   # JitPack OpenJDK 21 build publishing plugin & marker to mavenLocal
+├── settings.gradle.kts                           # Includes stringfog-build in pluginManagement & :app
+├── build.gradle.kts                              # AGP 9.5.3 root build file
+├── gradle/libs.versions.toml                     # Version catalog (agp 9.5.3, AndroidX, JUnit)
 ├── stringfog-build/
 │   ├── settings.gradle.kts
-│   ├── build.gradle.kts                        # Kotlin JVM 2.4.10
+│   ├── build.gradle.kts                          # Kotlin JVM 2.4.10
 │   └── stringfog-gradle-plugin/
-│       ├── build.gradle.kts                    # Registers plugin id "local.stringfog"
+│       ├── build.gradle.kts                      # Registers io.github.alex5402.stringfog + local.stringfog & maven-publish
 │       └── src/
 │           ├── main/kotlin/local/stringfog/plugin/
-│           │   ├── StringVaultExtension.kt     # EncryptionMode + stringVault DSL options
-│           │   ├── StringVaultPlugin.kt        # AGP ScopedArtifact.CLASSES wiring
-│           │   ├── StringVaultTask.kt          # JAR/dir processing + signature/module-info filter
-│           │   ├── StringVaultClassVisitor.kt  # ASM 9 PACKED & BYTECODE emitters + FogIgnore
-│           │   ├── ChaCha20Codec.kt            # RFC 8439 ChaCha20, ID cipher, shuffled 6-bit codec
-│           │   └── VaultClassGenerator.kt      # Bytecode generator for PACKED & BYTECODE vaults
+│           │   ├── StringVaultExtension.kt       # EncryptionMode + stringVault DSL options
+│           │   ├── StringVaultPlugin.kt          # AGP ScopedArtifact.CLASSES wiring
+│           │   ├── StringVaultTask.kt            # JAR/dir processing + signature/module-info filter
+│           │   ├── StringVaultClassVisitor.kt    # ASM 9 PACKED & BYTECODE emitters + FogIgnore
+│           │   ├── ChaCha20Codec.kt              # RFC 8439 ChaCha20, ID cipher, shuffled 6-bit codec
+│           │   └── VaultClassGenerator.kt        # Bytecode generator for PACKED & BYTECODE vaults
 │           └── test/kotlin/local/stringfog/plugin/
-│               └── VaultPluginTest.kt          # ChaCha20 vector, multi-chunk, CheckClassAdapter tests
+│               └── VaultPluginTest.kt            # ChaCha20 vector, multi-chunk, CheckClassAdapter tests
 └── app/
-    ├── build.gradle.kts                        # Applies local.stringfog + R8 optimization
+    ├── build.gradle.kts                          # Applies local.stringfog + R8 optimization
     └── src/main/
-        ├── AndroidManifest.xml                 # Registers MainActivity as LAUNCHER
+        ├── AndroidManifest.xml                   # Registers MainActivity as LAUNCHER
         ├── keepRules/rules.keep
         └── java/com/example/comicontrol/
-            ├── SecretConfig.kt                 # Encrypted config object + concatenated header builder
-            └── MainActivity.kt                 # Displays decrypted values on screen & Toast
+            ├── SecretConfig.kt                   # Encrypted config object + concatenated header builder
+            └── MainActivity.kt                   # Displays decrypted values on screen & Toast
 ```
 
 Run everything completely offline:
@@ -268,7 +354,10 @@ Run everything completely offline:
 # 1. Run plugin unit tests (RFC 8439 ChaCha20, multi-chunk vault, CheckClassAdapter verification)
 .\gradlew.bat --offline -p stringfog-build test --stacktrace
 
-# 2. Build debug APK, R8-minified release APK, and run app unit tests
+# 2. Publish plugin + marker POM locally (verifies Maven coordinates)
+.\gradlew.bat --offline -p stringfog-build :stringfog-gradle-plugin:publishToMavenLocal "-PpublishVersion=1.0.0" --stacktrace
+
+# 3. Build debug APK, R8-minified release APK, and run app unit tests
 .\gradlew.bat --offline :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest --stacktrace
 ```
 

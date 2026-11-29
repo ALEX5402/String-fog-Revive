@@ -1,0 +1,164 @@
+name: Release & Publish
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version without leading v (e.g. 1.0.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  publish:
+    name: Test, Publish & Create Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release version and tag
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            RAW_VERSION="${{ github.event.inputs.version }}"
+            VERSION="${RAW_VERSION#v}"
+            TAG_NAME="v${VERSION}"
+          else
+            TAG_NAME="${{ github.ref_name }}"
+            VERSION="${TAG_NAME#v}"
+          fi
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+          echo "TAG_NAME=${TAG_NAME}" >> "$GITHUB_ENV"
+          echo "Publishing String-fog-Revive version=${VERSION} tag=${TAG_NAME}"
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure Gradle wrapper is executable
+        run: chmod +x gradlew
+
+      - name: Run plugin unit tests
+        run: ./gradlew -p stringfog-build test --no-daemon --stacktrace
+
+      - name: Verify demo app builds (Debug + Release R8) and unit tests pass
+        run: ./gradlew :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest --no-daemon --stacktrace
+
+      - name: Publish plugin to GitHub Packages
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ./gradlew -p stringfog-build \
+            :stringfog-gradle-plugin:publishPluginMavenPublicationToGitHubPackagesRepository \
+            :stringfog-gradle-plugin:publishStringfogPluginMarkerMavenPublicationToGitHubPackagesRepository \
+            -PpublishVersion="${VERSION}" \
+            --no-daemon --stacktrace
+
+      - name: Stage offline Maven repository bundle and JAR assets
+        run: |
+          set -euo pipefail
+          ./gradlew -p stringfog-build \
+            :stringfog-gradle-plugin:publishPluginMavenPublicationToLocalBundleRepository \
+            :stringfog-gradle-plugin:publishStringfogPluginMarkerMavenPublicationToLocalBundleRepository \
+            -PpublishVersion="${VERSION}" \
+            --no-daemon --stacktrace
+
+          mkdir -p release-assets
+          REPO_DIR="stringfog-build/stringfog-gradle-plugin/build/maven-repo"
+          ARTIFACT_DIR="${REPO_DIR}/com/github/ALEX5402/String-fog-Revive/${VERSION}"
+
+          cp "${ARTIFACT_DIR}/String-fog-Revive-${VERSION}.jar" release-assets/
+          cp "${ARTIFACT_DIR}/String-fog-Revive-${VERSION}-sources.jar" release-assets/
+          cp "${ARTIFACT_DIR}/String-fog-Revive-${VERSION}-javadoc.jar" release-assets/
+
+          (cd "$REPO_DIR" && zip -qr "${GITHUB_WORKSPACE}/release-assets/String-fog-Revive-${VERSION}-maven-repo.zip" .)
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG_NAME }}
+          name: "String-fog-Revive ${{ env.TAG_NAME }}"
+          generate_release_notes: true
+          files: release-assets/*
+          body: |
+            ## StringVault / String-fog-Revive `${{ env.VERSION }}`
+
+            ### Option 1: JitPack (No GitHub auth required)
+
+            In `settings.gradle.kts`:
+            ```kotlin
+            pluginManagement {
+                repositories {
+                    gradlePluginPortal()
+                    google()
+                    mavenCentral()
+                    maven("https://jitpack.io")
+                }
+                resolutionStrategy {
+                    eachPlugin {
+                        if (requested.id.id == "io.github.alex5402.stringfog") {
+                            useModule("com.github.ALEX5402:String-fog-Revive:${requested.version}")
+                        }
+                    }
+                }
+            }
+            ```
+
+            In `app/build.gradle.kts`:
+            ```kotlin
+            plugins {
+                id("io.github.alex5402.stringfog") version "${{ env.TAG_NAME }}"
+            }
+            ```
+
+            ### Option 2: GitHub Packages
+
+            In `settings.gradle.kts`:
+            ```kotlin
+            pluginManagement {
+                repositories {
+                    gradlePluginPortal()
+                    google()
+                    mavenCentral()
+                    maven("https://maven.pkg.github.com/ALEX5402/String-fog-Revive") {
+                        credentials {
+                            username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR")
+                            password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GITHUB_TOKEN")
+                        }
+                    }
+                }
+            }
+            ```
+
+            In `app/build.gradle.kts`:
+            ```kotlin
+            plugins {
+                id("io.github.alex5402.stringfog") version "${{ env.VERSION }}"
+            }
+            ```
+
+            ### Option 3: Offline Release Maven Bundle
+
+            Unzip `String-fog-Revive-${{ env.VERSION }}-maven-repo.zip` into `<project>/libs/stringfog-repo` and point `pluginManagement.repositories` to `maven(uri("libs/stringfog-repo"))`, then apply `id("io.github.alex5402.stringfog") version "${{ env.VERSION }}"`.
+
+      - name: Trigger JitPack build warm-up
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+        continue-on-error: true
+        run: |
+          curl -fsSL --max-time 60 \
+            "https://jitpack.io/com/github/ALEX5402/String-fog-Revive/${TAG_NAME}/String-fog-Revive-${TAG_NAME}.pom" \
+            -o /dev/null || echo "JitPack warm-up requested; check https://jitpack.io/#ALEX5402/String-fog-Revive"

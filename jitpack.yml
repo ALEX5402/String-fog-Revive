@@ -1,0 +1,8 @@
+jdk:
+  - openjdk21
+
+before_install:
+  - chmod +x gradlew
+
+install:
+  - ./gradlew -p stringfog-build :stringfog-gradle-plugin:publishToMavenLocal -PpublishVersion="${VERSION:-1.0.0}" --no-daemon --stacktrace
