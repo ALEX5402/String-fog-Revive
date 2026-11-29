@@ -9,10 +9,12 @@ A self-contained, offline-capable Android Gradle Plugin (**Plugin ID:** `io.gith
 
 ---
 
-## Requirements
+## Requirements and compatibility
 
 - **Android Gradle Plugin**: `9.5+` (uses AGP `AndroidComponentsExtension` & `ScopedArtifacts`)
 - **Gradle**: `9.8+` / **JVM Toolchain**: `17+`
+- **Gradle script languages**: Kotlin DSL (`.gradle.kts`) and Groovy DSL (`.gradle`).
+- **Legacy AGP 8.x**: Groovy configuration examples are included; plugin compatibility with these versions requires separate validation.
 - **Supported Android modules**: `com.android.application`, `com.android.library`, `com.android.dynamic-feature`
 - **Runtime dependencies**: None — the decryptor class is injected directly into your module bytecode at build time.
 
@@ -20,7 +22,10 @@ A self-contained, offline-capable Android Gradle Plugin (**Plugin ID:** `io.gith
 
 ## How to Add It to Your Android Project
 
-Adding the plugin takes two steps: **(1)** add the plugin repository in `settings.gradle(.kts)` and **(2)** apply & configure `stringVault` in your module's `build.gradle(.kts)`.
+Adding the plugin takes two steps: **(1)** register a plugin repository in `settings.gradle(.kts)` and **(2)** apply and configure `stringVault` in your Android module. Use the Kotlin DSL or Groovy DSL examples according to your existing project; no migration between script languages is required.
+
+> [!NOTE]
+> Groovy DSL examples are also provided for older AGP 8.0.x–8.x project layouts (including AGP 8.2.2). The syntax is not a guarantee of binary compatibility: the documented plugin baseline remains AGP 9.5+ / Gradle 9.8+. Use a plugin release explicitly tested against your AGP and Gradle versions.
 
 ### Step 1: Add Plugin Repository (`settings.gradle.kts` / `settings.gradle`)
 
@@ -151,7 +156,7 @@ Then apply `id("io.github.alex5402.stringfog")` (or `id("local.stringfog")`) wit
 
 ### Step 2: Apply & Configure in Your Module (`app/build.gradle.kts`)
 
-#### Using `plugins {}` directly (Kotlin DSL)
+#### Option 1: Kotlin DSL (`app/build.gradle.kts`)
 
 ```kotlin
 plugins {
@@ -175,27 +180,30 @@ stringVault {
 }
 ```
 
-<details>
-<summary><b>Alternative: Version Catalog (`gradle/libs.versions.toml`) + Groovy DSL (`app/build.gradle`)</b></summary>
+#### Option 2: Groovy DSL (`app/build.gradle`) — older AGP 8.x project layouts
 
-**`gradle/libs.versions.toml`:**
-```toml
-[versions]
-stringvault = "v1.0.0" # or "1.0.0" for GitHub Packages / Offline Bundle
+For projects using traditional Groovy Gradle scripts, add or merge the following into your root **`settings.gradle`** (the `pluginManagement` block must come first):
 
-[plugins]
-stringvault = { id = "io.github.alex5402.stringfog", version.ref = "stringvault" }
-```
-
-And in **`app/build.gradle.kts`**:
-```kotlin
-plugins {
-    alias(libs.plugins.android.application)
-    alias(libs.plugins.stringvault)
+```groovy
+pluginManagement {
+    repositories {
+        google()
+        maven { url 'https://jitpack.io' }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    resolutionStrategy {
+        eachPlugin {
+            if (requested.id.id == "io.github.alex5402.stringfog") {
+                useModule("com.github.ALEX5402:String-fog-Revive:${requested.version}")
+            }
+        }
+    }
 }
 ```
 
-**Groovy DSL (`app/build.gradle`):**
+Then add the plugin and configuration to **`app/build.gradle`**. Keep your existing Android plugin declaration and version management intact:
+
 ```groovy
 plugins {
     id 'com.android.application'
@@ -203,16 +211,38 @@ plugins {
 }
 
 stringVault {
-    enable = true
-    packages = ['com.yourcompany.yourapp']
-    mode = PACKED // or BYTECODE
-    includeDependencies = false
-    minLength = 1
-    randomizeNames = true
+    enable.set(true)
+    packages.set(["com.icontrol"]) // Packages to encrypt; empty = all non-excluded classes
+    mode.set(PACKED)               // PACKED (compact ChaCha20 blob) or BYTECODE (inline byte[])
+    includeDependencies.set(false) // App modules: true also processes matching AAR/JAR dependencies
+    minLength.set(1)               // Minimum literal length to encrypt
+    randomizeNames.set(true)       // Random SvXXXXXXXX.<method> per transform execution
 }
 ```
 
-</details>
+Replace `com.icontrol` with your actual Java/Kotlin package prefix. `v1.0.0` is an example tag; select a published version compatible with your build environment. The property-setter syntax above is intended for Groovy scripts, including legacy project layouts; AGP 8.x runtime compatibility has not been established by this README.
+
+#### Option 3: Version catalog (`gradle/libs.versions.toml`)
+
+```toml
+[versions]
+stringvault = "v1.0.0" # JitPack; use "1.0.0" for GitHub Packages / offline bundle
+
+[plugins]
+stringvault = { id = "io.github.alex5402.stringfog", version.ref = "stringvault" }
+```
+
+Apply the alias in your module's existing `plugins` block (works in both Kotlin and Groovy DSL):
+
+```groovy
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.stringvault)
+}
+```
+
+Use the matching `stringVault` configuration from Option 1 or Option 2 above. A version catalog does not replace the repository configuration in Step 1.
+
 
 > [!TIP]
 > **No `dependencies {}` entry & no ProGuard keep rules needed:** The plugin injects the ChaCha20 decryptor directly into your compiled bytecode (`invokestatic`) without reflection, so you do **not** add an `implementation(...)` library dependency or any manual `-keep` rules for R8/ProGuard.
@@ -506,7 +536,7 @@ demo-stringfog/
             └── MainActivity.kt                   # Displays decrypted values on screen & Toast
 ```
 
-Run everything completely offline:
+Run the following offline after all required dependencies and Gradle distributions have been cached:
 
 ```powershell
 # 1. Run plugin unit tests (RFC 8439 ChaCha20, multi-chunk vault, CheckClassAdapter verification)
