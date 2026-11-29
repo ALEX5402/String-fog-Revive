@@ -51,7 +51,7 @@ pluginManagement {
         gradlePluginPortal()
         google()
         mavenCentral()
-        maven("https://maven.pkg.github.com/ALEX5402/String-fog-Revive") {
+        maven("https://maven.pkg.github.com/alex5402/string-fog-revive") {
             credentials {
                 username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR")
                 password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GITHUB_TOKEN")

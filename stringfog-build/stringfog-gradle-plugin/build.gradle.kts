@@ -102,7 +102,7 @@ publishing {
     repositories {
         maven {
             name = "GitHubPackages"
-            url = uri("https://maven.pkg.github.com/ALEX5402/String-fog-Revive")
+            url = uri("https://maven.pkg.github.com/alex5402/string-fog-revive")
             credentials {
                 username = providers.gradleProperty("gpr.user")
                     .orElse(providers.environmentVariable("GITHUB_ACTOR"))

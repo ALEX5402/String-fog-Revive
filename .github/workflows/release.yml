@@ -65,6 +65,8 @@ jobs:
           ./gradlew -p stringfog-build \
             :stringfog-gradle-plugin:publishPluginMavenPublicationToGitHubPackagesRepository \
             :stringfog-gradle-plugin:publishStringfogPluginMarkerMavenPublicationToGitHubPackagesRepository \
+            -PpublishGroup=com.github.alex5402 \
+            -PpublishArtifact=string-fog-revive \
             -PpublishVersion="${VERSION}" \
             --no-daemon --stacktrace
 
@@ -134,7 +136,7 @@ jobs:
                     gradlePluginPortal()
                     google()
                     mavenCentral()
-                    maven("https://maven.pkg.github.com/ALEX5402/String-fog-Revive") {
+                    maven("https://maven.pkg.github.com/alex5402/string-fog-revive") {
                         credentials {
                             username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR")
                             password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GITHUB_TOKEN")
