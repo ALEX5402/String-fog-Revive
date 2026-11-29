@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="CompilerConfiguration">
+    <bytecodeTargetLevel target="25">
+      <module name="stringfog-local.stringfog-core" target="11" />
+      <module name="stringfog-local.stringfog-core.main" target="11" />
+      <module name="stringfog-local.stringfog-core.test" target="11" />
+      <module name="stringfog-local.stringfog-ext.xor" target="11" />
+      <module name="stringfog-local.stringfog-ext.xor.main" target="11" />
+      <module name="stringfog-local.stringfog-ext.xor.test" target="11" />
+      <module name="stringfog-local.stringfog-gradle-plugin" target="11" />
+      <module name="stringfog-local.stringfog-gradle-plugin.main" target="11" />
+      <module name="stringfog-local.stringfog-gradle-plugin.test" target="11" />
+      <module name="stringfog-local.stringfog-interface" target="11" />
+      <module name="stringfog-local.stringfog-interface.main" target="11" />
+      <module name="stringfog-local.stringfog-interface.test" target="11" />
+    </bytecodeTargetLevel>
+  </component>
+</project>
