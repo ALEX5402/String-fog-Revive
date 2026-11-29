@@ -105,10 +105,10 @@ publishing {
             url = uri("https://maven.pkg.github.com/alex5402/string-fog-revive")
             credentials {
                 username = providers.gradleProperty("gpr.user")
-                    .orElse(providers.environmentVariable("GITHUB_ACTOR"))
+                    .orElse(providers.environmentVariable("G_ACTOR"))
                     .orNull
                 password = providers.gradleProperty("gpr.key")
-                    .orElse(providers.environmentVariable("GITHUB_TOKEN"))
+                    .orElse(providers.environmentVariable("G_TOKEN"))
                     .orNull
             }
         }

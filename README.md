@@ -83,7 +83,7 @@ GitHub Packages hosts both `com.github.alex5402:string-fog-revive` and the Gradl
 gpr.user=YOUR_GITHUB_USERNAME
 gpr.key=ghp_YOUR_READ_PACKAGES_TOKEN
 ```
-*(In CI, it automatically falls back to `GITHUB_ACTOR` and `GITHUB_TOKEN` environment variables.)*
+*(In CI, it automatically falls back to `G_ACTOR` and `G_TOKEN` environment variables.)*
 
 **2. Register the repository in `settings.gradle.kts`:**
 ```kotlin
@@ -94,8 +94,8 @@ pluginManagement {
         mavenCentral()
         maven("https://maven.pkg.github.com/alex5402/string-fog-revive") {
             credentials {
-                username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR")
-                password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GITHUB_TOKEN")
+                username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("G_ACTOR")
+                password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("G_TOKEN")
             }
         }
     }

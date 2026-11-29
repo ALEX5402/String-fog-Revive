@@ -59,8 +59,8 @@ jobs:
 
       - name: Publish plugin to GitHub Packages
         env:
-          GITHUB_ACTOR: ${{ github.actor }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          G_ACTOR: ${{ github.actor }}
+          G_TOKEN: ${{ secrets.G_TOKEN }}
         run: |
           ./gradlew -p stringfog-build \
             :stringfog-gradle-plugin:publishPluginMavenPublicationToGitHubPackagesRepository \
@@ -138,8 +138,8 @@ jobs:
                     mavenCentral()
                     maven("https://maven.pkg.github.com/alex5402/string-fog-revive") {
                         credentials {
-                            username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR")
-                            password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GITHUB_TOKEN")
+                            username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("G_ACTOR")
+                            password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("G_TOKEN")
                         }
                     }
                 }
